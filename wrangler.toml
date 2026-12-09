@@ -1,4 +1,4 @@
-name = "chatroom-cf"
+name = "chatroom"
 main = "src/worker.js"
 compatibility_date = "2026-10-01"
 

@@ -14,7 +14,9 @@ header { background: #ffffff; padding: 12px 16px; display: flex; justify-content
 header h1 { font-size: 17px; font-weight: 600; }
 #online { font-size: 13px; color: #757575; }
 #online b { color: #2c6bed; }
-#leave, #adminBtn, #inviteBtn { background: #f0f0f0; border: none; color: #3c3c3c; border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; margin-left: 8px; }
+#leave, #adminBtn, #inviteBtn, #callBtn { background: #f0f0f0; border: none; color: #3c3c3c; border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; margin-left: 8px; }
+#callBtn.active { background: #16a34a; color: #ffffff; }
+#stealthBadge { display: none; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 999px; padding: 2px 8px; font-size: 12px; margin-left: 6px; }
 #announceBar { background: #fff6e0; border-bottom: 1px solid #f0dfae; padding: 8px 16px; font-size: 13px; display: none; align-items: center; gap: 8px; }
 #announceBar .txt { flex: 1; color: #7a5b12; }
 #announceBar button { background: none; border: 1px solid #e3cd8a; color: #7a5b12; border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
@@ -33,7 +35,6 @@ header h1 { font-size: 17px; font-weight: 600; }
 #memberList .member { background: #ffffff; border: 1px solid #e6e6e6; border-radius: 999px; padding: 4px 10px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
 #memberList .act { border: none; border-radius: 999px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
 #memberList .kick { background: #fde8e8; color: #b91c1c; }
-#memberList .adm { background: #e3ecfd; color: #1d4ed8; }
 #memberList .inv { background: #ecfccb; color: #3f6212; }
 #messages { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; background: #ffffff; }
 .msg { max-width: 78%; }
@@ -71,7 +72,7 @@ header h1 { font-size: 17px; font-weight: 600; }
 #text { flex: 1; min-width: 0; background: #f0f0f0; border: none; color: #1b1b1b; border-radius: 999px; padding: 12px 16px; font-size: 15px; outline: none; }
 @media (max-width: 640px) {
   header { padding: 8px 10px; gap: 6px; }
-  header h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; flex: none; }
+  header h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; flex: none; }
   #online { display: flex; align-items: center; gap: 4px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
   #online button { flex: none; padding: 4px 8px; font-size: 12px; margin-left: 0; }
   #inputbar { flex-wrap: wrap; padding: 8px 10px; gap: 4px; }
@@ -82,12 +83,13 @@ header h1 { font-size: 17px; font-weight: 600; }
 #send { background: #2c6bed; color: #fff; border: none; border-radius: 999px; padding: 11px 22px; font-size: 15px; cursor: pointer; }
 #send:active { opacity: .85; }
 #status { font-size: 12px; color: #d97706; }
-#join { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 10; background: #ffffff; }
+#join { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 10; background: #ffffff; overflow-y: auto; padding: 16px 0; }
 #join .card { background: #ffffff; border: 1px solid #ececec; border-radius: 20px; padding: 26px; width: min(92vw, 360px); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.08); }
 #join h2 { font-size: 19px; text-align: center; }
 #join label { font-size: 13px; color: #757575; }
-#join input { width: 100%; background: #f7f7f7; border: 1px solid #e6e6e6; color: #1b1b1b; border-radius: 12px; padding: 11px 13px; font-size: 15px; margin-top: 4px; outline: none; }
-#join input:focus { border-color: #2c6bed; }
+#join input[type="text"], #join input[type="password"] { width: 100%; background: #f7f7f7; border: 1px solid #e6e6e6; color: #1b1b1b; border-radius: 12px; padding: 11px 13px; font-size: 15px; margin-top: 4px; outline: none; }
+#join input[type="text"]:focus, #join input[type="password"]:focus { border-color: #2c6bed; }
+#stealthRow label { display: flex; align-items: center; gap: 6px; color: #92400e; font-weight: 500; cursor: pointer; }
 #joinBtn { background: #2c6bed; color: #fff; border: none; border-radius: 999px; padding: 13px; font-size: 16px; cursor: pointer; margin-top: 4px; }
 #joinBtn:active { opacity: .85; }
 #joinCancel { background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 10px; font-size: 14px; cursor: pointer; margin-top: 8px; width: 100%; }
@@ -163,10 +165,28 @@ header h1 { font-size: 17px; font-weight: 600; }
 #lobbyList button { background: #eef4ff; border: 1px solid #cfdefc; color: #1d4ed8; border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
 .lobby-empty { font-size: 12px; color: #b0b0b0; }
 #themeBtn { background: #f0f0f0; border: none; color: #3c3c3c; border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; margin-left: 8px; }
+/* WebRTC 视频通话浮层 */
+#rtcBox { display: none; position: fixed; right: 16px; bottom: 84px; width: min(92vw, 520px); max-height: 72vh; background: #141519; color: #fff; border: 1px solid #2e303a; border-radius: 16px; box-shadow: 0 12px 36px rgba(0,0,0,.35); z-index: 35; flex-direction: column; overflow: hidden; }
+#rtcBox.open { display: flex; }
+#rtcBox.minimized #rtcGrid, #rtcBox.minimized #rtcControls { display: none; }
+#rtcHeader { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #1e2027; border-bottom: 1px solid #2e303a; font-size: 13px; }
+#rtcHeader .rtc-btns { display: flex; gap: 6px; }
+#rtcHeader button { background: #2c2f3a; color: #fff; border: none; border-radius: 8px; padding: 4px 9px; font-size: 12px; cursor: pointer; }
+#rtcGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; padding: 10px; overflow-y: auto; background: #0d0e11; }
+.rtc-tile { position: relative; background: #1a1c22; border-radius: 12px; overflow: hidden; aspect-ratio: 4/3; min-height: 120px; display: flex; align-items: center; justify-content: center; border: 1px solid #292c36; }
+.rtc-tile video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.rtc-tile.local video { transform: scaleX(-1); }
+.rtc-tag { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.62); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 999px; pointer-events: none; }
+.rtc-muted-badge { position: absolute; right: 8px; bottom: 8px; background: rgba(220,38,38,.85); color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 999px; pointer-events: none; }
+#rtcControls { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; background: #1e2027; border-top: 1px solid #2e303a; }
+#rtcControls button { border: none; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; color: #fff; background: #2f333f; }
+#rtcControls button.off { background: #b91c1c; }
+#rtcControls button.hangup { background: #dc2626; font-weight: 600; }
 body.dark { background: #0e0e10; color: #f2f2f2; }
 body.dark header { background: #17181c; border-bottom-color: #2c2d33; }
 body.dark #online { color: #9a9aa3; }
-body.dark #leave, body.dark #adminBtn, body.dark #inviteBtn, body.dark #themeBtn { background: #2c2d33; color: #d7d7de; }
+body.dark #leave, body.dark #adminBtn, body.dark #inviteBtn, body.dark #themeBtn, body.dark #callBtn { background: #2c2d33; color: #d7d7de; }
+body.dark #callBtn.active { background: #16a34a; color: #ffffff; }
 body.dark #messages { background: #0e0e10; }
 body.dark .msg .bubble { background: #2c2d33; color: #f2f2f2; }
 body.dark .msg.mine .bubble { background: #2c6bed; color: #fff; }
@@ -191,7 +211,7 @@ body.dark #announceInput { background: #23242a; border-color: #3a3b44; color: #f
 body.dark #adminPanel select { background: #23242a; border-color: #3a3b44; color: #f2f2f2; }
 body.dark #join, body.dark #siteLogin { background: #0e0e10; }
 body.dark #join .card, body.dark #siteLogin .card { background: #17181c; border-color: #2c2d33; }
-body.dark #join input, body.dark #siteLogin input { background: #23242a; border-color: #3a3b44; color: #f2f2f2; }
+body.dark #join input[type="text"], body.dark #join input[type="password"], body.dark #siteLogin input { background: #23242a; border-color: #3a3b44; color: #f2f2f2; }
 body.dark #avatarPanel button { background: #23242a; border-color: #3a3b44; }
 body.dark #lobby { border-top-color: #2c2d33; }
 body.dark #lobbyList button { background: #1c2440; border-color: #2c3a66; color: #a9c4f5; }
@@ -317,7 +337,7 @@ body.dark .unread-line { background: #3a1414; color: #f87171; }
 <div id="main">
 <header>
   <button id="menuBtn" title="房间列表">☰</button><h1 id="title">实时聊天室</h1>
-  <span id="online">在线 <b id="count">0</b> 人 <span id="status"></span><button id="inviteBtn" style="display:none">🔗 邀请</button><button id="adminBtn" style="display:none">⚙️ 管理</button><button id="searchBtn" title="搜索消息">🔍</button><button id="exportBtn" title="导出聊天记录">⬇️</button><button id="fontBtn" title="字体大小">A</button><button id="themeBtn" title="深色/浅色">🌙</button><button id="leave">退出房间</button></span>
+  <span id="online">在线 <b id="count">0</b> 人<span id="stealthBadge">👻 隐身中</span> <span id="status"></span><button id="callBtn" title="房间内视频通话">📹 视频</button><button id="inviteBtn" style="display:none">🔗 邀请</button><button id="adminBtn" style="display:none">⚙️ 管理</button><button id="searchBtn" title="搜索消息">🔍</button><button id="exportBtn" title="导出聊天记录">⬇️</button><button id="fontBtn" title="字体大小">A</button><button id="themeBtn" title="深色/浅色">🌙</button><button id="leave">退出房间</button></span>
 </header>
 <div id="pinnedBar"><span>📌</span><span class="txt" id="pinnedText"></span><button id="unpinBtn" style="display:none">取消置顶</button></div>
 <div id="announceBar"><span>📢</span><span class="txt" id="announceLatest"></span><button id="announceAllBtn">全部公告</button></div>
@@ -329,7 +349,7 @@ body.dark .unread-line { background: #3a1414; color: #f87171; }
     <label><input type="checkbox" id="setImage"> 允许图片</label>
     <label><input type="checkbox" id="setLink"> 允许链接</label>
     <label><input type="checkbox" id="setFile"> 允许文件</label>
-    <label>邀请权限 <select id="setInviteMode"><option value="all">所有人</option><option value="admins">仅房主和管理员</option></select></label>
+    <label>邀请权限 <select id="setInviteMode"><option value="all">所有人</option><option value="admins">仅房主</option></select></label>
     <label>慢速模式 <select id="setSlowMode"><option value="0">关</option><option value="3">3秒</option><option value="5">5秒</option><option value="10">10秒</option><option value="30">30秒</option></select></label>
     <label>空房保留 <select id="setKeepDays"><option value="7">7天</option><option value="30">30天</option><option value="custom">自定义</option></select><input id="setKeepCustom" type="number" min="1" max="3650" style="display:none;width:70px" placeholder="天数"></label>
     <label>房间简介 <input id="setDesc" maxlength="100" placeholder="新人进来先看到这句话"></label>
@@ -344,6 +364,21 @@ body.dark .unread-line { background: #3a1414; color: #f87171; }
   <div id="bannedList"></div>
 </div>
 <div id="messages"></div>
+<div id="rtcBox">
+  <div id="rtcHeader">
+    <span id="rtcTitle">📹 房间视频通话</span>
+    <div class="rtc-btns">
+      <button id="rtcMinBtn" type="button">最小化</button>
+      <button id="rtcCloseBtn" type="button">关闭</button>
+    </div>
+  </div>
+  <div id="rtcGrid"></div>
+  <div id="rtcControls">
+    <button id="rtcMicBtn" type="button">🎤 开麦</button>
+    <button id="rtcCamBtn" type="button">📷 开镜头</button>
+    <button id="rtcHangupBtn" class="hangup" type="button">挂断</button>
+  </div>
+</div>
 <div id="emojiPanel">
   <div id="emojiRow"></div>
   <div id="stickerRow"></div>
@@ -392,7 +427,7 @@ body.dark .unread-line { background: #3a1414; color: #f87171; }
     <h2>进入聊天室</h2>
     <div>
       <label>房间名（名字唯一，先建先得）</label>
-      <input id="room" maxlength="20" placeholder="比如：朋友群">
+      <input id="room" type="text" maxlength="20" placeholder="比如：朋友群">
     </div>
     <div>
       <label>房间密码（新建可留空 = 不加锁）</label>
@@ -401,9 +436,12 @@ body.dark .unread-line { background: #3a1414; color: #f87171; }
     <div id="encRoomRow">
       <label><input type="checkbox" id="encRoom"> 🔒 加密房间（新建时生效，文字消息端到端加密，需设房间密码）</label>
     </div>
+    <div id="stealthRow" style="display:none">
+      <label><input type="checkbox" id="stealthCheck"> 👻 隐身进房（站长专属：不显示进出提示与在线人数）</label>
+    </div>
     <div>
       <label>昵称</label>
-      <input id="name" maxlength="20" placeholder="输入你的昵称">
+      <input id="name" type="text" maxlength="20" placeholder="输入你的昵称">
     </div>
     <div id="avatarRow">
       <div id="avatarPreview"></div>
@@ -446,6 +484,9 @@ var avatarPreview = document.getElementById('avatarPreview');
 var myAvatar = localStorage.getItem('chat_avatar') || '';
 var adminBtn = document.getElementById('adminBtn');
 var inviteBtn = document.getElementById('inviteBtn');
+var callBtn = document.getElementById('callBtn');
+var stealthBadge = document.getElementById('stealthBadge');
+var stealthCheck = document.getElementById('stealthCheck');
 var adminPanel = document.getElementById('adminPanel');
 var memberListEl = document.getElementById('memberList');
 var announceBar = document.getElementById('announceBar');
@@ -457,6 +498,8 @@ var reconnectTimer = null;
 var joined = false;
 var needAuth = false;
 var authed = false;
+var isSiteAuth = false;
+var isStealthMode = false;
 var pendingJoin = false;
 var kickedFlag = false;
 var replyTarget = null;
@@ -496,6 +539,12 @@ if (savedRoom) roomInput.value = savedRoom;
 if (roomParam) { // 从邀请链接进来是加入已有房间，藏起「加密房间」选项免得客人误会要设密码
   document.getElementById('encRoomRow').style.display = 'none';
   document.getElementById('encRoom').checked = false;
+}
+function syncStealthUI() {
+  var showStealthOption = isSiteAuth || siteOwner;
+  document.getElementById('stealthRow').style.display = showStealthOption ? '' : 'none';
+  if (!showStealthOption) stealthCheck.checked = false;
+  stealthBadge.style.display = isStealthMode ? 'inline-block' : 'none';
 }
 // 「加密房间」只在新建房间时有意义：目标房间已存在（邀请链接/切房/输入了已有房间名）就藏起，只有起新名字时才显示
 function updateEncRow() {
@@ -955,13 +1004,13 @@ function renderAnnouncements() {
 }
 
 function renderMembers(list) {
-  // 同一昵称多开（多设备/多标签）只显示一次：按昵称合并，身份取最高（房主>管理员），（我）优先
+  // 同一昵称多开（多设备/多标签）只显示一次：按昵称合并，房主优先，（我）优先；全站不展示“管理员”
   var byName = {}, order = [];
   list.forEach(function (mem) {
     var cur = byName[mem.name];
-    if (!cur) { cur = byName[mem.name] = Object.assign({}, mem); order.push(cur); return; }
+    if (!cur) { cur = byName[mem.name] = Object.assign({}, mem, { admin: false }); order.push(cur); return; }
     if (mem.owner) cur.owner = true;
-    if (mem.admin) cur.admin = true;
+    cur.admin = false;
     if (mem.id === selfId) cur.id = mem.id;
     if (!cur.avatar && mem.avatar) cur.avatar = mem.avatar;
   });
@@ -973,7 +1022,7 @@ function renderMembers(list) {
     var span = document.createElement('span');
     span.className = 'member';
     span.innerHTML = avatarHtml(mem.name, mem.avatar);
-    span.appendChild(document.createTextNode(mem.name + (mem.owner ? '（房主）' : mem.admin ? '（管理员）' : '') + (mem.id === selfId ? '（我）' : '')));
+    span.appendChild(document.createTextNode(mem.name + (mem.owner ? '（房主）' : '') + (mem.id === selfId ? '（我）' : '')));
     if (mem.id !== selfId) {
       var mav = span.querySelector('.avatar');
       if (mav) {
@@ -982,16 +1031,7 @@ function renderMembers(list) {
         mav.addEventListener('click', function () { insertMention(mem.name); });
       }
     }
-    var canManage = mem.id !== selfId && !mem.owner && (isOwner || (isAdmin && !mem.admin));
-    if (isOwner && !mem.owner && mem.id !== selfId) {
-      var ab = document.createElement('button');
-      ab.className = 'act adm';
-      ab.textContent = mem.admin ? '取消管理员' : '设管理员';
-      ab.addEventListener('click', function () {
-        ws.send(JSON.stringify({ type: 'setAdmin', targetId: mem.id, admin: !mem.admin }));
-      });
-      span.appendChild(ab);
-    }
+    var canManage = mem.id !== selfId && !mem.owner && isAdmin;
     if (canManage) {
       var ib = document.createElement('button');
       ib.className = 'act inv';
@@ -1020,7 +1060,7 @@ function renderMembers(list) {
 }
 
 function applyRole() {
-  // 成员名单全员可见（只看）：普通成员点「👥 成员」看名单；管理控件只给房主/管理员
+  // 成员名单全员可见（只看）：普通成员点「👥 成员」看名单；管理控件只给房主/站长
   adminBtn.style.display = '';
   adminBtn.textContent = isAdmin ? '⚙️ 管理' : '👥 成员';
   inviteBtn.style.display = canInvite ? '' : 'none';
@@ -1061,7 +1101,17 @@ function applySettings() {
 function sendJoin() {
   var target = pendingRoom || myRoom;
   var token = localStorage.getItem('chat_owner_' + target) || '';
-  ws.send(JSON.stringify({ type: 'join', room: target, password: myPassword, name: myName, avatar: myAvatar, ownerToken: token, encrypted: document.getElementById('encRoom').checked }));
+  var stealth = !!(stealthCheck && stealthCheck.checked && (isSiteAuth || siteOwner));
+  ws.send(JSON.stringify({
+    type: 'join',
+    room: target,
+    password: myPassword,
+    name: myName,
+    avatar: myAvatar,
+    ownerToken: token,
+    encrypted: document.getElementById('encRoom').checked,
+    stealth: stealth
+  }));
 }
 
 function afterAuth() {
@@ -1070,6 +1120,306 @@ function afterAuth() {
     sendJoin();
   }
 }
+
+// ---- 房间内 WebRTC 视频通话 ----
+var rtcBox = document.getElementById('rtcBox');
+var rtcGrid = document.getElementById('rtcGrid');
+var rtcMicBtn = document.getElementById('rtcMicBtn');
+var rtcCamBtn = document.getElementById('rtcCamBtn');
+var rtcHangupBtn = document.getElementById('rtcHangupBtn');
+var rtcMinBtn = document.getElementById('rtcMinBtn');
+var rtcCloseBtn = document.getElementById('rtcCloseBtn');
+
+var rtcInCall = false;
+var rtcLocalStream = null;
+var rtcAudioOn = true;
+var rtcVideoOn = true;
+var rtcPeers = new Map(); // peerId -> { pc, name, avatar, stream, audio, video, makingOffer }
+var RTC_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]
+};
+
+function sendRtcSignal(payload) {
+  if (!ws || ws.readyState !== 1 || !joined) return;
+  ws.send(JSON.stringify(payload));
+}
+
+function updateRtcButtons() {
+  callBtn.classList.toggle('active', rtcInCall);
+  callBtn.textContent = rtcInCall ? '📹 通话中' : '📹 视频';
+  rtcMicBtn.textContent = rtcAudioOn ? '🎤 开麦' : '🔇 已静音';
+  rtcMicBtn.classList.toggle('off', !rtcAudioOn);
+  rtcCamBtn.textContent = rtcVideoOn ? '📷 开镜头' : '🚫 关镜头';
+  rtcCamBtn.classList.toggle('off', !rtcVideoOn);
+}
+
+function renderRtcGrid() {
+  rtcGrid.innerHTML = '';
+  if (rtcLocalStream) {
+    var localTile = document.createElement('div');
+    localTile.className = 'rtc-tile local';
+    var lv = document.createElement('video');
+    lv.autoplay = true;
+    lv.playsInline = true;
+    lv.muted = true;
+    lv.srcObject = rtcLocalStream;
+    localTile.appendChild(lv);
+    var ltag = document.createElement('div');
+    ltag.className = 'rtc-tag';
+    ltag.textContent = (myName || '我') + '（我）';
+    localTile.appendChild(ltag);
+    if (!rtcAudioOn || !rtcVideoOn) {
+      var lbadge = document.createElement('div');
+      lbadge.className = 'rtc-muted-badge';
+      lbadge.textContent = (!rtcAudioOn ? '静音 ' : '') + (!rtcVideoOn ? '关镜头' : '');
+      localTile.appendChild(lbadge);
+    }
+    rtcGrid.appendChild(localTile);
+  }
+  rtcPeers.forEach(function (peer, peerId) {
+    var tile = document.createElement('div');
+    tile.className = 'rtc-tile';
+    tile.dataset.peerId = peerId;
+    var rv = document.createElement('video');
+    rv.autoplay = true;
+    rv.playsInline = true;
+    if (peer.stream) rv.srcObject = peer.stream;
+    tile.appendChild(rv);
+    var rtag = document.createElement('div');
+    rtag.className = 'rtc-tag';
+    rtag.textContent = peer.name || '访客';
+    tile.appendChild(rtag);
+    if (peer.audio === false || peer.video === false) {
+      var rbadge = document.createElement('div');
+      rbadge.className = 'rtc-muted-badge';
+      rbadge.textContent = (peer.audio === false ? '静音 ' : '') + (peer.video === false ? '关镜头' : '');
+      tile.appendChild(rbadge);
+    }
+    rtcGrid.appendChild(tile);
+  });
+}
+
+function ensurePeerConnection(peerId, peerName, peerAvatar) {
+  if (!peerId || peerId === selfId) return null;
+  var existing = rtcPeers.get(peerId);
+  if (existing) {
+    if (peerName) existing.name = peerName;
+    if (peerAvatar) existing.avatar = peerAvatar;
+    return existing;
+  }
+  var pc = new RTCPeerConnection(RTC_CONFIG);
+  var entry = {
+    pc: pc,
+    name: peerName || '访客',
+    avatar: peerAvatar || '',
+    stream: new MediaStream(),
+    audio: true,
+    video: true,
+    makingOffer: false
+  };
+  rtcPeers.set(peerId, entry);
+
+  if (rtcLocalStream) {
+    rtcLocalStream.getTracks().forEach(function (track) {
+      pc.addTrack(track, rtcLocalStream);
+    });
+  }
+
+  pc.onicecandidate = function (ev) {
+    if (ev.candidate) {
+      sendRtcSignal({ type: 'webrtc-ice', targetId: peerId, candidate: ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate });
+    }
+  };
+
+  pc.ontrack = function (ev) {
+    if (ev.streams && ev.streams[0]) {
+      entry.stream = ev.streams[0];
+    } else if (ev.track) {
+      entry.stream.addTrack(ev.track);
+    }
+    renderRtcGrid();
+  };
+
+  pc.onconnectionstatechange = function () {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+      removeRtcPeer(peerId);
+    }
+  };
+
+  renderRtcGrid();
+  return entry;
+}
+
+async function createAndSendOffer(peerId, peerName, peerAvatar) {
+  if (!rtcInCall || !peerId || peerId === selfId) return;
+  var entry = ensurePeerConnection(peerId, peerName, peerAvatar);
+  if (!entry) return;
+  try {
+    entry.makingOffer = true;
+    var offer = await entry.pc.createOffer();
+    await entry.pc.setLocalDescription(offer);
+    sendRtcSignal({ type: 'webrtc-offer', targetId: peerId, sdp: entry.pc.localDescription.sdp });
+  } catch (e) {
+    // 忽略瞬时信令异常
+  } finally {
+    entry.makingOffer = false;
+  }
+}
+
+function removeRtcPeer(peerId) {
+  var entry = rtcPeers.get(peerId);
+  if (!entry) return;
+  try { entry.pc.close(); } catch (e) {}
+  rtcPeers.delete(peerId);
+  renderRtcGrid();
+}
+
+async function joinVideoCall() {
+  if (!joined || !ws || ws.readyState !== 1) {
+    addSystem('请先进入房间再发起视频通话');
+    return;
+  }
+  if (rtcInCall) {
+    rtcBox.classList.add('open');
+    rtcBox.classList.remove('minimized');
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) {
+    addSystem('当前浏览器或环境不支持 WebRTC 视频通话');
+    return;
+  }
+  try {
+    rtcLocalStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    rtcAudioOn = true;
+    rtcVideoOn = true;
+    rtcInCall = true;
+    rtcBox.classList.add('open');
+    rtcBox.classList.remove('minimized');
+    updateRtcButtons();
+    renderRtcGrid();
+    sendRtcSignal({ type: 'webrtc-join', video: rtcVideoOn, audio: rtcAudioOn });
+  } catch (e) {
+    // 降级尝试纯音频
+    try {
+      rtcLocalStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+      rtcAudioOn = true;
+      rtcVideoOn = false;
+      rtcInCall = true;
+      rtcBox.classList.add('open');
+      rtcBox.classList.remove('minimized');
+      updateRtcButtons();
+      renderRtcGrid();
+      sendRtcSignal({ type: 'webrtc-join', video: false, audio: true });
+      addSystem('未检测到可用摄像头，已进入语音通话模式');
+    } catch (e2) {
+      addSystem('无法获取麦克风或摄像头，请检查浏览器权限');
+    }
+  }
+}
+
+function leaveVideoCall(notifyServer) {
+  if (notifyServer !== false && rtcInCall) {
+    sendRtcSignal({ type: 'webrtc-leave' });
+  }
+  rtcInCall = false;
+  rtcPeers.forEach(function (entry) {
+    try { entry.pc.close(); } catch (e) {}
+  });
+  rtcPeers.clear();
+  if (rtcLocalStream) {
+    rtcLocalStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+    rtcLocalStream = null;
+  }
+  rtcBox.classList.remove('open');
+  rtcBox.classList.remove('minimized');
+  updateRtcButtons();
+  renderRtcGrid();
+}
+
+async function handleRtcMessage(m) {
+  if (m.type === 'webrtc-join') {
+    if (!rtcInCall || !m.fromId || m.fromId === selfId) return;
+    var entry = ensurePeerConnection(m.fromId, m.fromName, m.avatar);
+    if (entry) {
+      entry.video = m.video !== false;
+      entry.audio = m.audio !== false;
+      renderRtcGrid();
+    }
+    await createAndSendOffer(m.fromId, m.fromName, m.avatar);
+  } else if (m.type === 'webrtc-offer') {
+    if (!rtcInCall || !m.fromId || m.fromId === selfId || !m.sdp) return;
+    var entry = ensurePeerConnection(m.fromId, m.fromName);
+    if (!entry) return;
+    try {
+      var polite = String(selfId) > String(m.fromId);
+      var offerCollision = entry.makingOffer || entry.pc.signalingState !== 'stable';
+      if (offerCollision && !polite) return;
+      if (offerCollision) {
+        try { await entry.pc.setLocalDescription({ type: 'rollback' }); } catch (e) {}
+      }
+      await entry.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+      var answer = await entry.pc.createAnswer();
+      await entry.pc.setLocalDescription(answer);
+      sendRtcSignal({ type: 'webrtc-answer', targetId: m.fromId, sdp: entry.pc.localDescription.sdp });
+    } catch (e) {}
+  } else if (m.type === 'webrtc-answer') {
+    if (!rtcInCall || !m.fromId || m.fromId === selfId || !m.sdp) return;
+    var entry = rtcPeers.get(m.fromId);
+    if (!entry) return;
+    try {
+      await entry.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+    } catch (e) {}
+  } else if (m.type === 'webrtc-ice') {
+    if (!rtcInCall || !m.fromId || m.fromId === selfId || !m.candidate) return;
+    var entry = rtcPeers.get(m.fromId);
+    if (!entry) return;
+    try {
+      await entry.pc.addIceCandidate(new RTCIceCandidate(m.candidate));
+    } catch (e) {}
+  } else if (m.type === 'webrtc-media') {
+    if (!rtcInCall || !m.fromId) return;
+    var entry = rtcPeers.get(m.fromId);
+    if (entry) {
+      entry.audio = !!m.audio;
+      entry.video = !!m.video;
+      renderRtcGrid();
+    }
+  } else if (m.type === 'webrtc-peer-left') {
+    if (m.peerId) removeRtcPeer(m.peerId);
+  }
+}
+
+callBtn.addEventListener('click', function () {
+  if (!rtcInCall) joinVideoCall();
+  else {
+    rtcBox.classList.add('open');
+    rtcBox.classList.remove('minimized');
+  }
+});
+rtcMicBtn.addEventListener('click', function () {
+  rtcAudioOn = !rtcAudioOn;
+  if (rtcLocalStream) {
+    rtcLocalStream.getAudioTracks().forEach(function (t) { t.enabled = rtcAudioOn; });
+  }
+  updateRtcButtons();
+  renderRtcGrid();
+  sendRtcSignal({ type: 'webrtc-media', video: rtcVideoOn, audio: rtcAudioOn, screen: false });
+});
+rtcCamBtn.addEventListener('click', function () {
+  rtcVideoOn = !rtcVideoOn;
+  if (rtcLocalStream) {
+    rtcLocalStream.getVideoTracks().forEach(function (t) { t.enabled = rtcVideoOn; });
+  }
+  updateRtcButtons();
+  renderRtcGrid();
+  sendRtcSignal({ type: 'webrtc-media', video: rtcVideoOn, audio: rtcAudioOn, screen: false });
+});
+rtcHangupBtn.addEventListener('click', function () { leaveVideoCall(true); });
+rtcMinBtn.addEventListener('click', function () { rtcBox.classList.toggle('minimized'); });
+rtcCloseBtn.addEventListener('click', function () { rtcBox.classList.remove('open'); });
 
 // ---- 端到端加密（加密房间：密钥由房间密码 PBKDF2 派生，AES-GCM 加密文字消息）----
 var roomEncrypted = false, roomKey = null, roomKeyPromise = null, encSalt = '';
@@ -1123,6 +1473,7 @@ function connect() {
       needAuth = !!m.needAuth;
       if (!needAuth) {
         authed = true;
+        syncStealthUI();
         afterAuth();
       } else {
         var savedPw = localStorage.getItem('chat_site_pw');
@@ -1132,12 +1483,16 @@ function connect() {
       }
     } else if (m.type === 'auth-ok') {
       authed = true;
+      isSiteAuth = !!localStorage.getItem('chat_site_pw');
+      syncStealthUI();
       siteLoginEl.style.display = 'none';
       siteErrEl.textContent = '';
       if (wantRoom && joined) { roomInput.value = wantRoom; wantRoom = ''; doJoin(); }
       else if (inviteParam && !joined) doJoin();
       else afterAuth();
     } else if (m.type === 'auth-error') {
+      isSiteAuth = false;
+      syncStealthUI();
       localStorage.removeItem('chat_site_pw');
       siteLoginEl.style.display = 'flex';
       siteErrEl.textContent = m.message;
@@ -1162,6 +1517,7 @@ function connect() {
     } else if (m.type === 'notice') {
       addSystem(m.message);
     } else if (m.type === 'roomDeleted') {
+      leaveVideoCall(false);
       joined = false;
       kickedFlag = true;
       try {
@@ -1172,6 +1528,7 @@ function connect() {
       joinErrEl.textContent = '房间已被房主删除';
       if (ws) ws.close();
     } else if (m.type === 'roomDeletedByMe') {
+      leaveVideoCall(false);
       // 自己删的房：不回入口页，留在聊天界面自动跳到下一个房间
       var deletedRoom = m.room || myRoom;
       try {
@@ -1194,18 +1551,22 @@ function connect() {
         requestRooms();
       }
     } else if (m.type === 'kicked') {
+      leaveVideoCall(false);
       joined = false;
       kickedFlag = true;
       joinEl.style.display = 'flex';
       joinErrEl.textContent = '你已被移出房间';
       if (ws) ws.close();
     } else if (m.type === 'welcome') {
+      if (myRoom && myRoom !== m.room && rtcInCall) leaveVideoCall(true);
       joined = true;
       myRoom = m.room;
       pendingRoom = '';
       localStorage.setItem('chat_room', m.room);
       isOwner = !!m.isOwner;
       isAdmin = !!m.isAdmin;
+      isStealthMode = !!m.stealth;
+      syncStealthUI();
       myInviteToken = m.inviteToken || '';
       canInvite = !!m.canInvite;
       selfId = m.selfId || '';
@@ -1225,7 +1586,7 @@ function connect() {
       joinEl.style.display = 'none';
       titleEl.textContent = m.room + (m.encrypted ? ' 🔒' : '') + ' · 聊天室';
       requestSideRooms();
-      rememberRoom(m.room);
+      if (!isStealthMode) rememberRoom(m.room);
       renderSidebar();
       countEl.textContent = m.count;
       messagesEl.innerHTML = '';
@@ -1259,7 +1620,7 @@ function connect() {
       if (settings.desc) addSystem('📌 房间简介：' + settings.desc);
       var draft = localStorage.getItem('chat_draft_' + m.room) || '';
       if (draft) { textInput.value = draft; autoGrow(); }
-      addSystem('已进入房间「' + m.room + '」' + (isOwner ? '（你是房主）' : isAdmin ? '（你是管理员）' : ''));
+      addSystem('已进入房间「' + m.room + '」' + (isOwner ? '（你是房主）' : '') + (isStealthMode ? '（隐身模式）' : ''));
       if (m.encrypted) addSystem('🔒 本房间文字消息端到端加密（图片/文件/语音/投票未加密）');
       renderMembers(m.members || []);
       pinnedMsg = m.pinned || null;
@@ -1270,6 +1631,8 @@ function connect() {
       if (window.Notification && Notification.permission === 'default') Notification.requestPermission();
       applySettings();
       applyRole();
+    } else if (m.type === 'webrtc-join' || m.type === 'webrtc-offer' || m.type === 'webrtc-answer' || m.type === 'webrtc-ice' || m.type === 'webrtc-media' || m.type === 'webrtc-peer-left') {
+      handleRtcMessage(m);
     } else if (m.type === 'msg' || m.type === 'img' || m.type === 'file' || m.type === 'sticker' || m.type === 'voice' || m.type === 'poll') {
       addMsg(m);
     } else if (m.type === 'edited') {
@@ -1334,6 +1697,7 @@ function connect() {
       renderBanned();
     } else if (m.type === 'roomList') {
       siteOwner = !!m.siteOwner;
+      syncStealthUI();
       sideRooms = m.rooms || [];
       if (Array.isArray(m.alive)) { // 服务端确认还存在的进过房间；已删除/过期的从本地记录里清掉，不再显示
         var aliveSet = {};
@@ -1372,6 +1736,7 @@ function connect() {
   };
   sock.onclose = function () {
     if (sock !== ws) return;
+    leaveVideoCall(false);
     authed = false;
     if (!kickedFlag && (joined || pendingJoin || needAuth)) {
       statusEl.textContent = '重连中…';
@@ -1539,6 +1904,7 @@ document.getElementById('joinCancel').addEventListener('click', function () {
 });
 document.getElementById('send').addEventListener('click', send);
 document.getElementById('leave').addEventListener('click', function () {
+  leaveVideoCall(true);
   try {
     var arr = JSON.parse(localStorage.getItem('chat_recent_rooms') || '[]').filter(function (x) { return x !== myRoom; });
     localStorage.setItem('chat_recent_rooms', JSON.stringify(arr));
@@ -1914,7 +2280,7 @@ function renderSidebar() {
   var kw = (document.getElementById('sideSearch').value || '').trim().toLowerCase();
   el.innerHTML = '';
   var list = [];
-  if (joined && myRoom) list.push({ name: myRoom, count: membersCache.length, active: true });
+  if (joined && myRoom) list.push({ name: myRoom, count: isStealthMode ? Math.max(0, membersCache.length) : membersCache.length, active: true });
   var recentSet = {};
   recentRooms().forEach(function (n) { recentSet[n] = true; });
   sideRooms.forEach(function (r) {
@@ -1975,6 +2341,7 @@ document.getElementById('sideNew').addEventListener('click', function () {
   roomInput.value = '';
   passwordInput.value = '';
   updateEncRow();
+  syncStealthUI();
   joinEl.style.display = 'flex';
   document.getElementById('joinCancel').style.display = joined ? 'block' : 'none';
   joinErrEl.textContent = '';

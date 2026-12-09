@@ -24,6 +24,8 @@ const MAX_ANNOUNCE = 200;    // 公告最长 200 字
 const MAX_ANNOUNCEMENTS = 20; // 每间房保留最近 20 条公告
 const MAX_ROOMS = 100;       // 房间数上限
 const CHUNK_BYTES = 900 * 1000; // 附件分块大小（DO SQLite 单行上限 2MB，留足余量）
+const MAX_SDP_LEN = 64 * 1024;  // WebRTC SDP 上限
+const MAX_ICE_LEN = 4 * 1024;   // WebRTC ICE candidate 上限
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -89,7 +91,8 @@ function randomHex(bytes) {
 }
 
 function b64ToBytes(b64) {
-  const bin = atob(b64);
+  const clean = String(b64 || '').replace(/\s+/g, '');
+  const bin = atob(clean);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
@@ -207,8 +210,22 @@ export class ChatRoom {
   att(ws) { return ws.deserializeAttachment() || {}; }
   setAtt(ws, patch) { ws.serializeAttachment({ ...this.att(ws), ...patch }); }
 
-  membersOf(roomName) {
-    return this.ctx.getWebSockets().filter((s) => this.att(s).room === roomName);
+  isStealth(a) {
+    // 仅站点密码登录（站长）允许隐身进房
+    return !!(a && a.stealth && a.authVia === 'site');
+  }
+
+  membersOf(roomName, includeStealth = true) {
+    return this.ctx.getWebSockets().filter((s) => {
+      const a = this.att(s);
+      if (a.room !== roomName) return false;
+      if (!includeStealth && this.isStealth(a)) return false;
+      return true;
+    });
+  }
+
+  visibleCount(roomName) {
+    return this.membersOf(roomName, false).length;
   }
 
   canInviteOf(room, a) {
@@ -218,9 +235,10 @@ export class ChatRoom {
   }
 
   memberList(roomName, room) {
-    return this.membersOf(roomName).map((s) => {
+    // 全站不显示“管理员”身份标签，仅保留房主 owner 标记
+    return this.membersOf(roomName, false).map((s) => {
       const a = this.att(s);
-      return { id: a.uid, name: a.name, avatar: a.avatar || '', owner: !!a.isOwner, admin: !!a.isAdmin, canInvite: this.canInviteOf(room, a) };
+      return { id: a.uid, name: a.name, avatar: a.avatar || '', owner: !!a.isOwner, admin: false, canInvite: this.canInviteOf(room, a) };
     });
   }
 
@@ -230,16 +248,16 @@ export class ChatRoom {
 
   roomBroadcast(roomName, obj) {
     const data = JSON.stringify(obj);
-    for (const s of this.membersOf(roomName)) { try { s.send(data); } catch {} }
+    for (const s of this.membersOf(roomName, true)) { try { s.send(data); } catch {} }
   }
 
   sendMembers(roomName, room) {
-    this.roomBroadcast(roomName, { type: 'members', list: this.memberList(roomName, room), count: this.membersOf(roomName).length });
+    this.roomBroadcast(roomName, { type: 'members', list: this.memberList(roomName, room), count: this.visibleCount(roomName) });
   }
 
   sendBanned(roomName, room) {
     const data = JSON.stringify({ type: 'banned', list: [...room.banned] });
-    for (const s of this.membersOf(roomName)) {
+    for (const s of this.membersOf(roomName, true)) {
       const a = this.att(s);
       if (a.isOwner || a.isAdmin) { try { s.send(data); } catch {} }
     }
@@ -248,6 +266,28 @@ export class ChatRoom {
   sendRole(room, ws) {
     const a = this.att(ws);
     this.send(ws, { type: 'role', isAdmin: !!a.isAdmin, canInvite: this.canInviteOf(room, a) });
+  }
+
+  // ---------- WebRTC 信令辅助 ----------
+  findPeerInRoom(roomName, targetId, excludeWs = null) {
+    if (!targetId) return null;
+    for (const s of this.membersOf(roomName, true)) {
+      if (s === excludeWs) continue;
+      const ta = this.att(s);
+      if (ta.uid === targetId) return { sock: s, att: ta };
+    }
+    return null;
+  }
+
+  notifyRtcPeerLeft(roomName, peerUid, peerName) {
+    if (!peerUid) return;
+    const payload = JSON.stringify({ type: 'webrtc-peer-left', peerId: peerUid, peerName: peerName || '访客' });
+    for (const s of this.membersOf(roomName, true)) {
+      const sa = this.att(s);
+      if (sa.uid !== peerUid) {
+        try { s.send(payload); } catch {}
+      }
+    }
   }
 
   // 历史条目 -> 发给前端的格式（内部字段 dataLen 不外泄；data 按需从 SQLite 取回）
@@ -374,7 +414,7 @@ export class ChatRoom {
     const nowMs = Date.now();
     let changed = false;
     for (const [name, r] of this.rooms) {
-      if (this.membersOf(name).length === 0 && nowMs - (r.lastActive || 0) > (r.settings.keepDays || 7) * 86400000) {
+      if (this.visibleCount(name) === 0 && nowMs - (r.lastActive || 0) > (r.settings.keepDays || 7) * 86400000) {
         for (const e of r.history) if (e.dataLen) this.deleteData(e.id);
         this.rooms.delete(name);
         await this.ctx.storage.delete('room:' + name);
@@ -401,7 +441,7 @@ export class ChatRoom {
         authed: !this.sitePassword,
         authVia: 'none', // 'site'=站点密码登录（站长） 'invite'=邀请链接 'none'=未设站点密码
         inviteRoom: null,
-        name: '', avatar: '', room: null, isOwner: false, isAdmin: false, lastMsgAt: 0, kicked: false,
+        name: '', avatar: '', room: null, isOwner: false, isAdmin: false, stealth: false, lastMsgAt: 0, kicked: false,
       });
       this.send(server, { type: 'hello', needAuth: !!this.sitePassword });
       return new Response(null, { status: 101, webSocket: client });
@@ -484,8 +524,13 @@ export class ChatRoom {
         return;
       }
       const roomName = String(msg.room || '').trim().slice(0, MAX_ROOM);
+      if (a.authVia === 'invite' && a.inviteRoom && roomName !== a.inviteRoom) {
+        this.send(ws, { type: 'error', message: '当前邀请链接仅限进入指定房间' });
+        return;
+      }
       const password = String(msg.password || '').trim().slice(0, MAX_PASSWORD);
       const name = String(msg.name || '').trim().slice(0, MAX_NAME) || '访客';
+      const stealth = !!(msg.stealth && a.authVia === 'site');
       if (!roomName) {
         this.send(ws, { type: 'error', message: '房间名不能为空' });
         return;
@@ -497,7 +542,7 @@ export class ChatRoom {
         if (this.rooms.size >= MAX_ROOMS) {
           let oldestName = null, oldestTs = Infinity;
           for (const [n, r] of this.rooms) {
-            if (this.membersOf(n).length === 0 && (r.lastActive || 0) < oldestTs) { oldestTs = r.lastActive || 0; oldestName = n; }
+            if (this.visibleCount(n) === 0 && (r.lastActive || 0) < oldestTs) { oldestTs = r.lastActive || 0; oldestName = n; }
           }
           if (oldestName) {
             const old = this.rooms.get(oldestName);
@@ -515,7 +560,7 @@ export class ChatRoom {
           ownerToken: randomHex(16),
           history: [],
           settings: defaultSettings(),
-          admins: [],       // 管理员昵称（同昵称重进仍是管理员）
+          admins: [],       // 管理员昵称（保留权限逻辑，全站不展示身份标签）
           inviteBanned: [], // 被禁邀请的昵称
           banned: [],       // 拉黑名单（昵称），被拉黑者进不来
           pinned: null,     // 置顶消息 {id, name, text, time}
@@ -541,24 +586,30 @@ export class ChatRoom {
         const oldRoom = this.rooms.get(a.room);
         if (oldRoom) {
           const oldName = a.room;
-          this.setAtt(ws, { room: null });
-          oldRoom.lastActive = Date.now();
-          await this.persistRoom(oldName);
-          this.roomBroadcast(oldName, { type: 'system', text: `${a.name} 离开了聊天室`, count: this.membersOf(oldName).length });
+          const wasStealth = this.isStealth(a);
+          this.notifyRtcPeerLeft(oldName, a.uid, a.name);
+          this.setAtt(ws, { room: null, stealth: false });
+          if (!wasStealth) {
+            oldRoom.lastActive = Date.now();
+            await this.persistRoom(oldName);
+            this.roomBroadcast(oldName, { type: 'system', text: `${a.name} 离开了聊天室`, count: this.visibleCount(oldName) });
+            this.sendMembers(oldName, oldRoom);
+          }
         }
       }
       const isOwnerEff = isOwner || a.authVia === 'site'; // 站长在任何房间都有管理权（但不发房主令牌，令牌只给真正的房主）
       const isAdmin = isOwnerEff || room.admins.includes(name);
-      this.setAtt(ws, { name, avatar: cleanAvatar(msg.avatar), room: roomName, isOwner: isOwnerEff, isAdmin });
+      this.setAtt(ws, { name, avatar: cleanAvatar(msg.avatar), room: roomName, isOwner: isOwnerEff, isAdmin, stealth });
       const me = this.att(ws);
       this.send(ws, {
         type: 'welcome',
         room: roomName,
-        count: this.membersOf(roomName).length,
+        count: this.visibleCount(roomName),
         history: room.settings.showHistory ? room.history.map((e) => this.wireEntry(e, !(e.dataLen && e.dataLen > LAZY_DATA))) : [],
         settings: room.settings,
         isOwner: me.isOwner,
         isAdmin: me.isAdmin,
+        stealth: this.isStealth(me),
         canInvite: this.canInviteOf(room, me),
         announcements: room.announcements,
         pinned: room.pinned,
@@ -571,9 +622,14 @@ export class ChatRoom {
         selfId: me.uid,
         members: this.memberList(roomName, room),
       });
-      await this.persistAll(roomName);
-      this.roomBroadcast(roomName, { type: 'system', text: name + ' 进入了聊天室', count: this.membersOf(roomName).length });
-      this.sendMembers(roomName, room);
+      if (!this.isStealth(me)) {
+        room.lastActive = Date.now();
+        await this.persistAll(roomName);
+        this.roomBroadcast(roomName, { type: 'system', text: name + ' 进入了聊天室', count: this.visibleCount(roomName) });
+        this.sendMembers(roomName, room);
+      } else {
+        await this.persistMeta();
+      }
       return;
     }
 
@@ -585,8 +641,8 @@ export class ChatRoom {
       const myTokens = new Set(Array.isArray(msg.ownerTokens) ? msg.ownerTokens.slice(0, 100).map(String) : []);
       const list = [...this.rooms.entries()]
         .filter(([, r]) => siteOwner || myTokens.has(r.ownerToken))
-        .sort(([na, ra], [nb, rb]) => (this.membersOf(nb).length - this.membersOf(na).length) || ((rb.lastActive || 0) - (ra.lastActive || 0)))
-        .map(([n, r]) => ({ name: n, count: this.membersOf(n).length, locked: !!r.passwordHash, encrypted: !!r.encrypted }));
+        .sort(([na, ra], [nb, rb]) => (this.visibleCount(nb) - this.visibleCount(na)) || ((rb.lastActive || 0) - (ra.lastActive || 0)))
+        .map(([n, r]) => ({ name: n, count: this.visibleCount(n), locked: !!r.passwordHash, encrypted: !!r.encrypted }));
       // 客人本地记录的进过房间：只回还存在的（已删除/过期的前端会清掉不再显示）
       const alive = (Array.isArray(msg.recent) ? msg.recent.slice(0, 20).map(String) : []).filter(n => this.rooms.has(n));
       this.send(ws, { type: 'roomList', rooms: list, siteOwner, alive });
@@ -604,7 +660,7 @@ export class ChatRoom {
       target.passwordPlain = pw || null;
       await this.persistRoom(rn);
       this.send(ws, { type: 'roomPasswordReset', room: rn, password: pw });
-      this.roomBroadcast(rn, { type: 'system', text: pw ? '站长重置了房间密码' : '站长取消了房间密码（房间已解锁）', count: this.membersOf(rn).length });
+      this.roomBroadcast(rn, { type: 'system', text: pw ? '站长重置了房间密码' : '站长取消了房间密码（房间已解锁）', count: this.visibleCount(rn) });
       return;
     }
 
@@ -612,6 +668,78 @@ export class ChatRoom {
     const roomName = a.room;
     const room = this.rooms.get(roomName);
     if (!room) return;
+
+    // ---------- 房间内 WebRTC 视频通话信令 ----------
+    if (msg.type === 'webrtc-join') {
+      const data = JSON.stringify({
+        type: 'webrtc-join',
+        fromId: a.uid,
+        fromName: a.name || '访客',
+        avatar: a.avatar || '',
+        video: msg.video !== false,
+        audio: msg.audio !== false,
+      });
+      for (const s of this.membersOf(roomName, true)) {
+        if (s !== ws) { try { s.send(data); } catch {} }
+      }
+      return;
+    }
+
+    if (msg.type === 'webrtc-leave') {
+      this.notifyRtcPeerLeft(roomName, a.uid, a.name);
+      return;
+    }
+
+    if (msg.type === 'webrtc-offer') {
+      const target = this.findPeerInRoom(roomName, String(msg.targetId || ''), ws);
+      if (!target || typeof msg.sdp !== 'string' || !msg.sdp || msg.sdp.length > MAX_SDP_LEN) return;
+      this.send(target.sock, {
+        type: 'webrtc-offer',
+        fromId: a.uid,
+        fromName: a.name || '访客',
+        sdp: msg.sdp,
+      });
+      return;
+    }
+
+    if (msg.type === 'webrtc-answer') {
+      const target = this.findPeerInRoom(roomName, String(msg.targetId || ''), ws);
+      if (!target || typeof msg.sdp !== 'string' || !msg.sdp || msg.sdp.length > MAX_SDP_LEN) return;
+      this.send(target.sock, {
+        type: 'webrtc-answer',
+        fromId: a.uid,
+        fromName: a.name || '访客',
+        sdp: msg.sdp,
+      });
+      return;
+    }
+
+    if (msg.type === 'webrtc-ice') {
+      const target = this.findPeerInRoom(roomName, String(msg.targetId || ''), ws);
+      if (!target || !msg.candidate || typeof msg.candidate !== 'object') return;
+      const candStr = JSON.stringify(msg.candidate);
+      if (candStr.length > MAX_ICE_LEN) return;
+      this.send(target.sock, {
+        type: 'webrtc-ice',
+        fromId: a.uid,
+        candidate: msg.candidate,
+      });
+      return;
+    }
+
+    if (msg.type === 'webrtc-media') {
+      const payload = JSON.stringify({
+        type: 'webrtc-media',
+        fromId: a.uid,
+        video: !!msg.video,
+        audio: !!msg.audio,
+        screen: !!msg.screen,
+      });
+      for (const s of this.membersOf(roomName, true)) {
+        if (s !== ws) { try { s.send(payload); } catch {} }
+      }
+      return;
+    }
 
     if (msg.type === 'msg') {
       const isEnc = !!room.encrypted && msg.enc === true && typeof msg.iv === 'string';
@@ -745,7 +873,9 @@ export class ChatRoom {
     }
 
     if (msg.type === 'typing') {
-      this.roomBroadcast(roomName, { type: 'typing', name: a.name || '访客' });
+      if (!this.isStealth(a)) {
+        this.roomBroadcast(roomName, { type: 'typing', name: a.name || '访客' });
+      }
       return;
     }
 
@@ -770,7 +900,7 @@ export class ChatRoom {
     if (!a.isOwner && !a.isAdmin) return;
 
     const findTarget = (targetId) => {
-      for (const s of this.membersOf(roomName)) {
+      for (const s of this.membersOf(roomName, true)) {
         const ta = this.att(s);
         if (ta.uid === targetId && s !== ws) return { sock: s, att: ta };
       }
@@ -781,11 +911,14 @@ export class ChatRoom {
       const t = findTarget(msg.targetId);
       if (!t) return;
       if (!a.isOwner && (t.att.isOwner || t.att.isAdmin)) return;
+      this.notifyRtcPeerLeft(roomName, t.att.uid, t.att.name);
       this.setAtt(t.sock, { kicked: true, room: null });
       this.send(t.sock, { type: 'kicked' });
       try { t.sock.close(); } catch {}
-      this.roomBroadcast(roomName, { type: 'system', text: (t.att.name || '访客') + ' 被移出房间', count: this.membersOf(roomName).length });
-      this.sendMembers(roomName, room);
+      if (!this.isStealth(t.att)) {
+        this.roomBroadcast(roomName, { type: 'system', text: (t.att.name || '访客') + ' 被移出房间', count: this.visibleCount(roomName) });
+        this.sendMembers(roomName, room);
+      }
       return;
     }
 
@@ -804,12 +937,15 @@ export class ChatRoom {
       if (!a.isOwner && (t.att.isOwner || t.att.isAdmin)) return;
       if (t.att.isOwner) return;
       if (!room.banned.includes(t.att.name)) room.banned.push(t.att.name);
+      this.notifyRtcPeerLeft(roomName, t.att.uid, t.att.name);
       this.setAtt(t.sock, { kicked: true, room: null });
       this.send(t.sock, { type: 'kicked' });
       try { t.sock.close(); } catch {}
       await this.persistRoom(roomName);
-      this.roomBroadcast(roomName, { type: 'system', text: (t.att.name || '访客') + ' 被拉黑移出房间', count: this.membersOf(roomName).length });
-      this.sendMembers(roomName, room);
+      if (!this.isStealth(t.att)) {
+        this.roomBroadcast(roomName, { type: 'system', text: (t.att.name || '访客') + ' 被拉黑移出房间', count: this.visibleCount(roomName) });
+        this.sendMembers(roomName, room);
+      }
       this.sendBanned(roomName, room);
       return;
     }
@@ -872,21 +1008,20 @@ export class ChatRoom {
       await this.persistRoom(roomName);
       this.sendRole(room, t.sock);
       this.sendMembers(roomName, room);
-      this.roomBroadcast(roomName, { type: 'system', text: (t.att.name || '访客') + (msg.admin ? ' 被设为管理员' : ' 被取消管理员'), count: this.membersOf(roomName).length });
       return;
     }
 
     if (msg.type === 'deleteRoom') {
       const deletedName = roomName;
       // 其他成员：通知后断开；删除者本人保持连接，由前端自动跳到下一个房间
-      for (const s of this.membersOf(deletedName)) {
+      for (const s of this.membersOf(deletedName, true)) {
         if (s === ws) continue;
         this.send(s, { type: 'roomDeleted' });
         this.setAtt(s, { kicked: true });
         try { s.close(); } catch {}
       }
       for (const e of room.history) if (e.dataLen) this.deleteData(e.id);
-      this.setAtt(ws, { room: null, isOwner: false, isAdmin: false });
+      this.setAtt(ws, { room: null, isOwner: false, isAdmin: false, stealth: false });
       this.rooms.delete(deletedName);
       await this.ctx.storage.delete('room:' + deletedName);
       await this.persistMeta();
@@ -900,7 +1035,7 @@ export class ChatRoom {
       room.passwordPlain = pw || null;
       await this.persistRoom(roomName);
       this.send(ws, { type: 'roomPassword', password: pw });
-      this.roomBroadcast(roomName, { type: 'system', text: pw ? '房主修改了房间密码' : '房主取消了房间密码（房间已解锁）', count: this.membersOf(roomName).length });
+      this.roomBroadcast(roomName, { type: 'system', text: pw ? '房主修改了房间密码' : '房主取消了房间密码（房间已解锁）', count: this.visibleCount(roomName) });
       return;
     }
 
@@ -916,8 +1051,8 @@ export class ChatRoom {
       if (kd >= 1 && kd <= 3650) room.settings.keepDays = Math.floor(kd);
       await this.persistRoom(roomName);
       this.roomBroadcast(roomName, { type: 'settings', settings: room.settings });
-      for (const s2 of this.membersOf(roomName)) this.sendRole(room, s2);
-      this.roomBroadcast(roomName, { type: 'system', text: '房主更新了房间设置', count: this.membersOf(roomName).length });
+      for (const s2 of this.membersOf(roomName, true)) this.sendRole(room, s2);
+      this.roomBroadcast(roomName, { type: 'system', text: '房主更新了房间设置', count: this.visibleCount(roomName) });
       return;
     }
   }
@@ -927,16 +1062,18 @@ export class ChatRoom {
     if (!a.room || a.kicked) return;
     const room = this.rooms.get(a.room);
     if (!room) return;
+    this.notifyRtcPeerLeft(a.room, a.uid, a.name);
+    if (this.isStealth(a)) return;
     room.lastActive = Date.now();
     await this.persistRoom(a.room);
-    const remaining = this.membersOf(a.room).filter((s) => s !== ws);
+    const remaining = this.membersOf(a.room, false).filter((s) => s !== ws);
     if (remaining.length > 0) {
       const data = JSON.stringify({ type: 'system', text: (a.name || '访客') + ' 离开了聊天室', count: remaining.length });
       for (const s of remaining) { try { s.send(data); } catch {} }
-      // 成员名单也只发给还在的人
+      // 成员名单也只发给还在的人（全站不显示“管理员”）
       const list = remaining.map((s) => {
         const x = this.att(s);
-        return { id: x.uid, name: x.name, avatar: x.avatar || '', owner: !!x.isOwner, admin: !!x.isAdmin, canInvite: this.canInviteOf(room, x) };
+        return { id: x.uid, name: x.name, avatar: x.avatar || '', owner: !!x.isOwner, admin: false, canInvite: this.canInviteOf(room, x) };
       });
       const mdata = JSON.stringify({ type: 'members', list, count: remaining.length });
       for (const s of remaining) { try { s.send(mdata); } catch {} }

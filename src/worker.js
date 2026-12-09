@@ -102,6 +102,31 @@ function b64ToBytes(b64) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // ✅ 修改 1：安全兜底。SITE_PASSWORD 必须配置且非空，否则拒绝所有请求，避免站点被静默公开。
+    if (!env.SITE_PASSWORD || !String(env.SITE_PASSWORD).trim()) {
+      return new Response(`<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>站点未配置</title>
+</head>
+<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:640px;margin:60px auto;padding:0 20px;color:#333;line-height:1.7">
+<h1 style="color:#d97706">⚠️ 站点未正确配置</h1>
+<p>管理员尚未设置 <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px">SITE_PASSWORD</code> 环境变量，为安全起见站点已停止服务。</p>
+<h2 style="font-size:18px;margin-top:28px">修复方法</h2>
+<ol>
+<li>打开 <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">Cloudflare 控制台</a> → <b>Workers 和 Pages</b> → 选择本项目</li>
+<li>进入 <b>设置</b> → <b>变量和机密</b></li>
+<li>添加变量名 <code>SITE_PASSWORD</code>，类型必须选择 <b>机密（Secret）</b>，值填一个强随机密码</li>
+<li>点击 <b>部署</b> 使配置生效</li>
+</ol>
+<p style="color:#6b7280;font-size:14px;margin-top:28px">提示：必须选择“机密”类型，否则每次重新部署时该变量会被清空，站点会再次变为公开。</p>
+</body>
+</html>`, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+
     if (request.headers.get('Upgrade') === 'websocket' || url.pathname.startsWith('/media/')) {
       const id = env.CHAT.idFromName('global');
       return env.CHAT.get(id).fetch(request);
@@ -119,7 +144,13 @@ export class ChatRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
-    this.sitePassword = env.SITE_PASSWORD || '';
+
+    // ✅ 修改 2：构造函数加第二道防线。机密变量未生效时直接拒绝实例化，防止站点被完全公开。
+    this.sitePassword = String(env.SITE_PASSWORD || '');
+    if (!this.sitePassword.trim()) {
+      throw new Error('SITE_PASSWORD is required. Please configure it as a Secret in the Cloudflare Dashboard and redeploy.');
+    }
+
     this.rooms = new Map(); // 房间名 -> 房间状态（不含连接，连接靠 getWebSockets + attachment）
     this.msgSeq = 0;
     this.previewCache = new Map();
@@ -193,7 +224,9 @@ export class ChatRoom {
   // ---------- 令牌（与 Belmo 版完全相同的算法） ----------
   async getHmacKey() {
     if (!this.hmacKey) {
-      this.hmacKey = await crypto.subtle.importKey('raw', enc.encode(this.sitePassword || 'no-site-password'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      // ✅ 修改 3：去掉 "no-site-password" 兜底密钥，空密码时直接报错，防止邀请令牌被伪造。
+      if (!this.sitePassword) throw new Error('SITE_PASSWORD is required');
+      this.hmacKey = await crypto.subtle.importKey('raw', enc.encode(this.sitePassword), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     }
     return this.hmacKey;
   }
